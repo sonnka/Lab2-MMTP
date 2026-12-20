@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ЛР № 2 — жадібний алгоритм і симплекс-метод</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%231f4e79%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="title">ЛР № 2. Жадібний алгоритм vs симплекс-метод</div>
+    <div class="subtitle">Моделі та методи теорії прийняття рішень · дані зберігаються в реляційній БД</div>
+  </div>
+  <label class="scenario-picker">Поточний сценарій
+    <select id="scenarioSelect"></select>
+  </label>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="data" class="active">1. Дані задачі (CRUD)</button>
+  <button data-tab="greedy">2. Жадібний алгоритм</button>
+  <button data-tab="steps">3. Покрокова демонстрація</button>
+  <button data-tab="simplex">4. Симплекс-метод (контроль)</button>
+  <button data-tab="experiments">5. Експерименти та корисність</button>
+  <button data-tab="database">6. База даних</button>
+</nav>
+
+<main>
+  <section id="tab-data" class="tab active">
+    <div class="layout-data">
+      <aside class="card">
+        <h3>Сценарії (таблиця SCENARIOS)</h3>
+        <ul id="scenarioList" class="scenario-list"></ul>
+        <div class="form-block">
+          <div class="form-title">Новий сценарій</div>
+          <input id="newScenarioName" placeholder="Назва сценарію">
+          <input id="newScenarioUnit" placeholder="Одиниця виміру Z (напр. год)">
+          <button id="createScenario" class="primary">+ Створити сценарій</button>
+        </div>
+        <button id="deleteScenario" class="danger wide">Видалити поточний сценарій</button>
+      </aside>
+
+      <div class="data-main">
+        <div class="card">
+          <h3>Постановка задачі <span class="hint" id="scenarioIdHint"></span></h3>
+          <div class="grid-form">
+            <label>Назва<input id="scName"></label>
+            <label>Одиниця виміру Z<input id="scUnit"></label>
+            <label class="span2">Змістовна постановка<input id="scDescription"></label>
+          </div>
+          <button id="saveScenario" class="primary">Зберегти постановку</button>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Ресурси та обмеження Σ<sub>j</sub> x<sub>ij</sub> ≤ b<sub>i</sub> <span class="hint">(RESOURCES)</span></h3>
+            <table class="data-table" id="resourcesTable"></table>
+            <div class="add-row">
+              <input id="newResourceName" placeholder="Назва ресурсу">
+              <input id="newResourceCap" placeholder="b" value="1" class="num">
+              <button id="addResource" class="primary">+ Додати ресурс</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Роботи та обмеження Σ<sub>i</sub> x<sub>ij</sub> ≥ a<sub>j</sub> <span class="hint">(WORKS)</span></h3>
+            <table class="data-table" id="worksTable"></table>
+            <div class="add-row">
+              <input id="newWorkName" placeholder="Назва роботи">
+              <input id="newWorkDem" placeholder="a" value="1" class="num">
+              <button id="addWork" class="primary">+ Додати роботу</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Показники цільової функції c<sub>ij</sub> <span class="hint">(MATRIX_COEFFICIENTS; зміна зберігається в БД одразу)</span></h3>
+          <div class="scroll-x"><table class="matrix" id="costTable"></table></div>
+        </div>
+
+        <div class="card">
+          <h3>Математична модель (формується з даних БД)</h3>
+          <pre id="modelText" class="model"></pre>
+          <div id="validation" class="validation"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-greedy" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <button id="runGreedy" class="primary">Розв'язати жадібним алгоритмом</button>
+        <button id="recalcPlan">Розрахувати Z для плану в таблиці</button>
+        <button id="restorePlan">Відновити план алгоритму</button>
+      </div>
+      <div id="greedyStatus" class="status">Натисніть «Розв'язати жадібним алгоритмом».</div>
+    </div>
+    <div class="card">
+      <h3>Результат: значення змінної (вартість); x<sub>ij</sub> можна змінити для перевірки іншого плану</h3>
+      <div class="scroll-x"><table class="alloc" id="greedyTable"></table></div>
+    </div>
+    <div class="card">
+      <h3>Розрахунок цільової функції та перевірка обмежень</h3>
+      <div id="greedyDetails" class="details"></div>
+    </div>
+  </section>
+
+  <section id="tab-steps" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <button id="stepFirst">⏮ Початок</button>
+        <button id="stepPrev">◀ Назад</button>
+        <button id="stepNext" class="primary">Далі ▶</button>
+        <button id="stepLast">Кінець ⏭</button>
+      </div>
+      <div id="stepStatus" class="status"></div>
+    </div>
+    <div class="two-col steps-layout">
+      <div class="card">
+        <h3>Робота жадібного алгоритму: значення змінної (вартість); в останніх рядку і стовпці — поточне значення (обмеження)</h3>
+        <div class="scroll-x"><table class="alloc" id="stepTable"></table></div>
+        <div class="legend">
+          <span><i class="sw current"></i>поточний крок</span>
+          <span><i class="sw positive"></i>x<sub>ij</sub> &gt; 0</span>
+          <span><i class="sw zero"></i>x<sub>ij</sub> = 0 (зафіксовано)</span>
+          <span><i class="sw pending"></i>ще не розглянуто</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Порядок розгляду клітинок (за зростанням c<sub>ij</sub>)</h3>
+        <ol id="stepOrder" class="step-order"></ol>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Пояснення кроку</h3>
+      <div id="stepExplanation" class="details"></div>
+    </div>
+  </section>
+
+  <section id="tab-simplex" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <button id="runSimplex" class="primary">Розв'язати симплекс-методом і порівняти з жадібним</button>
+      </div>
+      <div id="simplexStatus" class="status">Двофазний симплекс-метод зі штучним базисом використовується як еталон оптимального значення Z*.</div>
+    </div>
+    <div class="card">
+      <h3>Оптимальний план симплекс-методу: значення змінної (вартість)</h3>
+      <div class="scroll-x"><table class="alloc" id="simplexTable"></table></div>
+    </div>
+    <div class="card">
+      <h3>Порівняння з жадібним алгоритмом</h3>
+      <div id="simplexDetails" class="details"></div>
+    </div>
+  </section>
+
+  <section id="tab-experiments" class="tab">
+    <div class="card">
+      <div class="toolbar wrap">
+        <label>Вимірюваних запусків <input id="runs" class="num" value="100000"></label>
+        <label>Прогрів <input id="warmup" class="num" value="20000"></label>
+        <label>Дані симплекс-методу
+          <select id="simplexSource">
+            <option value="LAB1">ЛР № 1 (MS Excel Solver)</option>
+            <option value="JAVA">Java-реалізація (однакові умови)</option>
+          </select>
+        </label>
+        <label>w1 (результат ЦФ) <input id="w1" class="num" value="0.6"></label>
+        <span id="w2Label" class="hint">w2 (економія часу) = 0.40</span>
+        <button id="runSeries" class="primary">Провести серію експериментів</button>
+      </div>
+      <div id="seriesStatus" class="status">Серія виконується на сценаріях, позначених у БД як варіанти ЛР № 1 (SERIES_ORDER).</div>
+    </div>
+    <div class="card">
+      <h3>Таблиця 2.1 — Результати експериментів</h3>
+      <table class="report" id="t21"></table>
+    </div>
+    <div class="card">
+      <h3>Таблиця 2.10 — Результати експериментів (опрацьовані: критерії зведено до максимізації)</h3>
+      <table class="report" id="t210"></table>
+    </div>
+    <div class="card">
+      <h3>Таблиця 2.11 — Нормовані оцінки та корисність (адитивна лінійна згортка)</h3>
+      <table class="report" id="tNorm"></table>
+    </div>
+    <div class="card">
+      <h3>Висновок за результатами серії</h3>
+      <div id="seriesSummary" class="details"></div>
+    </div>
+    <div class="card">
+      <h3>Збережені серії (EXPERIMENT_SERIES)</h3>
+      <table class="report compact" id="seriesHistory"></table>
+    </div>
+  </section>
+
+  <section id="tab-database" class="tab">
+    <div class="two-col">
+      <div class="card">
+        <h3>Таблиці БД (Apache Derby) і кількість рядків</h3>
+        <table class="report compact" id="dbTables"></table>
+      </div>
+      <div class="card">
+        <h3>Зовнішні ключі (зв'язки 1:N)</h3>
+        <table class="report compact" id="dbFks"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="toolbar wrap">
+        <label>Перегляд таблиці <select id="dbTableSelect"></select></label>
+        <button id="dbRefresh">Оновити</button>
+      </div>
+      <div class="scroll-x"><table class="report compact" id="dbRows"></table></div>
+    </div>
+    <div class="card">
+      <h3>SQL-запит (лише SELECT)</h3>
+      <textarea id="sqlText" rows="3">SELECT R.ORDER_NO, R.NAME, R.CAPACITY FROM RESOURCES R WHERE R.SCENARIO_ID = 1 ORDER BY R.ORDER_NO</textarea>
+      <div class="toolbar"><button id="sqlRun" class="primary">Виконати</button></div>
+      <div class="scroll-x"><table class="report compact" id="sqlResult"></table></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
